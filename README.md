@@ -29,22 +29,30 @@ Los comandos exactos de instalacion y ejecucion estan en la seccion siguiente.
 
 ## Uso
 
-La aplicacion expone su funcionalidad por linea de comandos o por HTTP, segun
-el caso. Los ejemplos concretos estan en `docs/` o en el `README` ampliado de
-cada version.
+La aplicacion se ejecuta con Node.js 24 y no tiene dependencias externas.
+
+```bash
+node src/index.js --version   # imprime la version y termina
+node src/index.js             # arranque normal
+```
+
+Por ahora el paquete expone los modulos de dominio que sostienen el inventario:
+validacion y redondeo de cantidades y dinero, con los errores de negocio en un
+solo lugar. Las rutas HTTP llegan cuando exista detras una regla de negocio
+probada.
 
 ## Pruebas
 
 ```bash
-# el comando exacto lo declara el proyecto en verificar.sh
-./verificar.sh
+npm test          # node --test (reporter TAP)
+./verificar.sh    # el mismo gate que corre el CI
 ```
 
 ## Estructura
 
 ```
 src/        codigo de la aplicacion
-test(s)/    pruebas automaticas
+test/       pruebas automaticas
 docs/       documentacion de uso
 ```
 

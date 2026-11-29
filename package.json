@@ -1,0 +1,22 @@
+{
+  "name": "api-inventario-almacenes",
+  "version": "0.1.0",
+  "description": "API de inventario multi-almacen: existencias por ubicacion, movimientos trazables y valorizacion por costo promedio",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=tap",
+    "start": "node src/index.js"
+  },
+  "keywords": [
+    "inventario",
+    "almacen",
+    "existencias",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "private": true
+}
