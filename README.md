@@ -38,8 +38,31 @@ node src/index.js             # arranque normal
 
 Por ahora el paquete expone los modulos de dominio que sostienen el inventario:
 validacion y redondeo de cantidades y dinero, con los errores de negocio en un
-solo lugar. Las rutas HTTP llegan cuando exista detras una regla de negocio
-probada.
+solo lugar, y el esquema de la base. Las rutas HTTP llegan cuando exista detras
+una regla de negocio probada.
+
+## Base de datos
+
+SQLite con el modulo `node:sqlite` que trae Node 24, sin dependencias externas.
+La base se crea sola en `datos/inventario.db` al abrirla:
+
+```js
+import { abrirBase } from "./src/base.js";
+
+const { bd, version, cerrar } = abrirBase(); // o abrirBase(":memory:")
+```
+
+Tablas: `almacen`, `ubicacion`, `producto`, `movimiento` y `stock`. El stock se
+lleva por producto y ubicacion, y la base no acepta existencias negativas. Las
+migraciones viven en `src/esquema.js`, se aplican en orden dentro de una
+transaccion y quedan registradas en `esquema_version`, asi que abrir una base ya
+migrada no vuelve a correr nada. Para verificar el estado del esquema:
+
+```js
+import { estadoEsquema } from "./src/base.js";
+```
+
+Los archivos `*.db` quedan fuera del repositorio.
 
 ## Pruebas
 
