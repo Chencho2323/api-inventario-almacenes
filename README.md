@@ -38,8 +38,53 @@ node src/index.js             # arranque normal
 
 Por ahora el paquete expone los modulos de dominio que sostienen el inventario:
 validacion y redondeo de cantidades y dinero, con los errores de negocio en un
-solo lugar, y el esquema de la base. Las rutas HTTP llegan cuando exista detras
-una regla de negocio probada.
+solo lugar, el esquema de la base y los movimientos de existencias. Las rutas
+HTTP llegan cuando exista detras una regla de negocio probada.
+
+## Movimientos
+
+Cuatro operaciones mueven el kardex: entrada, salida, transferencia y ajuste.
+Cada una escribe el movimiento y actualiza el stock en la misma transaccion, asi
+que un error a mitad de camino no deja el inventario descuadrado.
+
+```js
+import { abrirBase } from "./src/base.js";
+import {
+  registrarEntrada,
+  registrarSalida,
+  registrarTransferencia,
+  registrarAjuste,
+  stockEn,
+  totalDeProducto,
+} from "./src/movimientos.js";
+
+const { bd } = abrirBase();
+
+registrarEntrada(bd, { productoId: 1, ubicacionId: 1, cantidad: 10 });
+registrarSalida(bd, { productoId: 1, ubicacionId: 1, cantidad: 3 });
+registrarTransferencia(bd, {
+  productoId: 1,
+  ubicacionOrigenId: 1,
+  ubicacionDestinoId: 2,
+  cantidad: 4,
+});
+registrarAjuste(bd, {
+  productoId: 1,
+  ubicacionId: 2,
+  cantidad: 0.5,
+  sentido: "disminucion",
+});
+
+stockEn(bd, 1, 1);            // 3
+stockEn(bd, 1, 2);            // 3.5
+totalDeProducto(bd, 1);       // 6.5
+```
+
+La cantidad siempre es positiva: el signo lo pone el tipo de movimiento. Un
+tipo desconocido, una cantidad en cero, un producto o una ubicacion que no
+existen, una transferencia al mismo lugar o una salida sin saldo suficiente se
+rechazan con `ErrorDeValidacion`, `ErrorNoEncontrado` o `ErrorDeNegocio`, y la
+base queda como estaba.
 
 ## Base de datos
 
