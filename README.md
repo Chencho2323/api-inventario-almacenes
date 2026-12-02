@@ -56,11 +56,19 @@ import {
   registrarAjuste,
   stockEn,
   totalDeProducto,
+  buscarPorLote,
+  buscarPorDocumento,
 } from "./src/movimientos.js";
 
 const { bd } = abrirBase();
 
-registrarEntrada(bd, { productoId: 1, ubicacionId: 1, cantidad: 10 });
+registrarEntrada(bd, {
+  productoId: 1,
+  ubicacionId: 1,
+  cantidad: 10,
+  lote: "L-1",
+  documento: "FAC-9",
+});
 registrarSalida(bd, { productoId: 1, ubicacionId: 1, cantidad: 3 });
 registrarTransferencia(bd, {
   productoId: 1,
@@ -78,6 +86,9 @@ registrarAjuste(bd, {
 stockEn(bd, 1, 1);            // 3
 stockEn(bd, 1, 2);            // 3.5
 totalDeProducto(bd, 1);       // 6.5
+
+buscarPorLote(bd, "L-1");         // movimientos del lote
+buscarPorDocumento(bd, "FAC-9");  // movimientos de la factura
 ```
 
 La cantidad siempre es positiva: el signo lo pone el tipo de movimiento. Un
@@ -85,6 +96,21 @@ tipo desconocido, una cantidad en cero, un producto o una ubicacion que no
 existen, una transferencia al mismo lugar o una salida sin saldo suficiente se
 rechazan con `ErrorDeValidacion`, `ErrorNoEncontrado` o `ErrorDeNegocio`, y la
 base queda como estaba.
+
+## Traza
+
+Cada movimiento puede llevar dos datos de traza: el lote y el numero de
+documento (factura, remesa o acta). Son opcionales, se guardan cortos y se
+limpian de espacios antes de guardar; mas de 64 caracteres se rechaza.
+
+```js
+buscarPorLote(bd, "L-1");        // movimientos del lote, de cualquier ubicacion
+buscarPorDocumento(bd, "FAC-9"); // movimientos de la factura
+```
+
+Las dos consultas devuelven el producto (sku y nombre) pegado al movimiento y
+ordenan por id. Una busqueda vacia se rechaza con `ErrorDeValidacion`; una que
+no existe devuelve la lista vacia.
 
 ## Base de datos
 
@@ -97,7 +123,7 @@ import { abrirBase } from "./src/base.js";
 const { bd, version, cerrar } = abrirBase(); // o abrirBase(":memory:")
 ```
 
-Tablas: `almacen`, `ubicacion`, `producto`, `movimiento` y `stock`. El stock se
+Tablas: `almacen`, `ubicacion`, `producto`, `movimientos` y `stock`. La tabla `movimientos` lleva ademas `lote` y `documento`, con su indice cada uno. El stock se
 lleva por producto y ubicacion, y la base no acepta existencias negativas. Las
 migraciones viven en `src/esquema.js`, se aplican en orden dentro de una
 transaccion y quedan registradas en `esquema_version`, asi que abrir una base ya

@@ -14,6 +14,18 @@
  * - Un movimiento guarda una sola cantidad positiva; el signo lo pone el tipo.
  */
 
+/**
+ * Segunda migracion: lote y documento en cada movimiento, para poder
+ * rastrear de donde salio una unidad y con que documento entro o salio.
+ */
+const MIGRACION_2 = `
+ALTER TABLE movimiento ADD COLUMN lote TEXT;
+ALTER TABLE movimiento ADD COLUMN documento TEXT;
+
+CREATE INDEX idx_movimiento_lote ON movimiento (lote);
+CREATE INDEX idx_movimiento_documento ON movimiento (documento);
+`;
+
 /** Primera migracion: las cinco tablas del inventario. */
 const MIGRACION_1 = `
 CREATE TABLE almacen (
@@ -86,6 +98,7 @@ CREATE INDEX idx_stock_ubicacion     ON stock (ubicacion_id);
  */
 export const MIGRACIONES = [
   { version: 1, nombre: "tablas_base", sql: MIGRACION_1 },
+  { version: 2, nombre: "traza", sql: MIGRACION_2 },
 ];
 
 /** Version del esquema que espera esta copia del codigo. */

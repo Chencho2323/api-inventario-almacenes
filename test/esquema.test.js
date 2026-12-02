@@ -60,7 +60,7 @@ describe("esquema", () => {
     const filas = base.bd
       .prepare("SELECT COUNT(*) AS total FROM esquema_version")
       .get();
-    assert.equal(filas.total, 1);
+    assert.equal(filas.total, MIGRACIONES.length);
   });
 
   it("guarda cada migracion con su nombre y fecha", () => {

@@ -43,6 +43,8 @@ export function registrarEntrada(bd, datos) {
 
     const movimiento = insertarMovimiento(bd, {
       tipo: "entrada",
+      lote: datos?.lote,
+      documento: datos?.documento,
       productoId,
       destinoId: ubicacionId,
       cantidad,
@@ -74,6 +76,8 @@ export function registrarSalida(bd, datos) {
 
     const movimiento = insertarMovimiento(bd, {
       tipo: "salida",
+      lote: datos?.lote,
+      documento: datos?.documento,
       productoId,
       origenId: ubicacionId,
       cantidad,
@@ -116,6 +120,8 @@ export function registrarTransferencia(bd, datos) {
 
     const movimiento = insertarMovimiento(bd, {
       tipo: "transferencia",
+      lote: datos?.lote,
+      documento: datos?.documento,
       productoId,
       origenId,
       destinoId,
@@ -163,6 +169,8 @@ export function registrarAjuste(bd, datos) {
 
     const movimiento = insertarMovimiento(bd, {
       tipo: "ajuste",
+      lote: datos?.lote,
+      documento: datos?.documento,
       productoId,
       origenId: esAumento ? null : ubicacionId,
       destinoId: esAumento ? ubicacionId : null,
@@ -306,8 +314,8 @@ function insertarMovimiento(bd, datos) {
   const resultado = bd
     .prepare(
       `INSERT INTO movimiento
-         (tipo, producto_id, ubicacion_origen_id, ubicacion_destino_id, cantidad)
-       VALUES (?, ?, ?, ?, ?)`,
+         (tipo, producto_id, ubicacion_origen_id, ubicacion_destino_id, cantidad, lote, documento)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       datos.tipo,
@@ -315,6 +323,8 @@ function insertarMovimiento(bd, datos) {
       datos.origenId ?? null,
       datos.destinoId ?? null,
       datos.cantidad,
+      limpiarTraza(datos?.lote),
+      limpiarTraza(datos?.documento),
     );
 
   return leerMovimiento(bd, Number(resultado.lastInsertRowid));
@@ -334,7 +344,9 @@ function leerMovimiento(bd, id) {
               ubicacion_origen_id  AS ubicacionOrigenId,
               ubicacion_destino_id AS ubicacionDestinoId,
               cantidad,
-              creado_en            AS creadoEn
+              creado_en            AS creadoEn,
+              lote,
+              documento
          FROM movimiento
         WHERE id = ?`,
     )
@@ -407,4 +419,85 @@ function aIdentificador(valor, campo) {
  */
 function formatear(valor) {
   return String(redondear(valor, DECIMALES_CANTIDAD));
+}
+/**
+ * Limpia un dato de traza. Un lote o un documento vacio queda en nulo; uno
+ * que pase de 64 caracteres es error del cliente, no del sistema.
+ *
+ * @param {unknown} valor
+ * @returns {string|null}
+ */
+function limpiarTraza(valor) {
+  if (valor === null || valor === undefined) return null;
+  const texto = String(valor).trim();
+  if (texto === "") return null;
+  if (texto.length > 64) {
+    throw new ErrorDeValidacion(
+      "El lote o el documento no puede pasar de 64 caracteres.",
+      "lote",
+    );
+  }
+  return texto;
+}
+
+/**
+ * Movimientos que se hicieron con un lote. Responde de donde salio una unidad
+ * cuando el cliente reclama: el lote va en cada movimiento.
+ *
+ * @param {import("node:sqlite").DatabaseSync} bd
+ * @param {string} lote
+ * @returns {object[]}
+ */
+export function buscarPorLote(bd, lote) {
+  const dato = limpiarTraza(lote);
+  if (dato === null) {
+    throw new ErrorDeValidacion(
+      "Falta el lote que se quiere rastrear.",
+      "lote",
+    );
+  }
+  return consultaTraza(bd, "lote", dato);
+}
+
+/**
+ * Movimientos despachados con un documento: factura, remesa o guia.
+ *
+ * @param {import("node:sqlite").DatabaseSync} bd
+ * @param {string} documento
+ * @returns {object[]}
+ */
+export function buscarPorDocumento(bd, documento) {
+  const dato = limpiarTraza(documento);
+  if (dato === null) {
+    throw new ErrorDeValidacion(
+      "Falta el documento que se quiere rastrear.",
+      "documento",
+    );
+  }
+  return consultaTraza(bd, "documento", dato);
+}
+
+/**
+ * Movimientos que comparten un dato de traza, con el producto pegado.
+ * El campo sale de una lista blanca, nunca del cliente.
+ *
+ * @param {import("node:sqlite").DatabaseSync} bd
+ * @param {"lote"|"documento"} campo
+ * @param {string} valor
+ * @returns {object[]}
+ */
+function consultaTraza(bd, campo, valor) {
+  const columnas = { lote: "lote", documento: "documento" };
+  const columna = columnas[campo];
+  if (!columna) {
+    throw new ErrorDeValidacion("Dato de traza desconocido.", "campo");
+  }
+  const sql =
+    "SELECT m.id AS id, m.tipo AS tipo, m.producto_id AS productoId, " +
+    "m.ubicacion_origen_id AS origenId, m.ubicacion_destino_id AS destinoId, " +
+    "m.cantidad AS cantidad, m.lote AS lote, m.documento AS documento, " +
+    "m.creado_en AS creadoEn, p.sku AS sku, p.nombre AS producto " +
+    "FROM movimiento m JOIN producto p ON p.id = m.producto_id " +
+    "WHERE m." + columna + " = ? ORDER BY m.id";
+  return bd.prepare(sql).all(valor);
 }
