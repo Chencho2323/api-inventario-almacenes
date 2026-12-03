@@ -38,8 +38,9 @@ node src/index.js             # arranque normal
 
 Por ahora el paquete expone los modulos de dominio que sostienen el inventario:
 validacion y redondeo de cantidades y dinero, con los errores de negocio en un
-solo lugar, el esquema de la base y los movimientos de existencias. Las rutas
-HTTP llegan cuando exista detras una regla de negocio probada.
+solo lugar, el esquema de la base, los movimientos de existencias y el valor del
+inventario por costo promedio ponderado. Las rutas HTTP llegan cuando exista
+detras una regla de negocio probada.
 
 ## Movimientos
 
@@ -111,6 +112,46 @@ buscarPorDocumento(bd, "FAC-9"); // movimientos de la factura
 Las dos consultas devuelven el producto (sku y nombre) pegado al movimiento y
 ordenan por id. Una busqueda vacia se rechaza con `ErrorDeValidacion`; una que
 no existe devuelve la lista vacia.
+
+## Valor
+
+El inventario se valora por costo promedio ponderado. El promedio se lleva por
+producto, no por almacen: la mercancia que entra a cualquiera de sus lugares,
+entra al mismo promedio. Solo las entradas con costo lo mueven; una salida, una
+transferencia o un ajuste que baja existencias dejan el costo como estaba.
+
+```js
+import {
+  registrarEntradaConValor,
+  promedioDeProducto,
+  valorDeProducto,
+  valorDeAlmacen,
+  valorInventario,
+} from "./src/valor.js";
+
+registrarEntradaConValor(bd, {
+  productoId: 1,
+  "ubicacionId": 1,
+  cantidad: 10,
+  precioUnit: 5,
+}); // pmp 5, valor 50
+
+registrarEntradaConValor(bd, {
+  productoId: 1,
+  "ubicacionId": 1,
+  cantidad: 30,
+  precioUnit: 9,
+}); // pmp 8
+
+valorDeProducto(bd, 1);     // { cantidad: 40, pmp: 8, valor: 320 }
+valorDeAlmacen(bd, 1);      // { almacenId: 1, total: 320 }
+valorInventario(bd);        // { partes: [...], total: 320 }
+```
+
+El promedio queda en cuatro decimales y el valor en dos. Un costo
+negativo o vacio se rechaza con `ErrorDeValidacion` y no deja movimiento ni
+promedio. El total del inventario incluye ademas los productos sin existencias,
+en cero.
 
 ## Base de datos
 

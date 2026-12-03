@@ -42,7 +42,7 @@ describe("esquema", () => {
     base.cerrar();
   });
 
-  it("crea las cinco tablas del inventario", () => {
+  it("crea las tablas del inventario", () => {
     const estado = estadoEsquema(base.bd);
     assert.deepEqual(estado.tablas, TABLAS);
   });

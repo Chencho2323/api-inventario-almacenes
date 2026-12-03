@@ -26,6 +26,22 @@ CREATE INDEX idx_movimiento_lote ON movimiento (lote);
 CREATE INDEX idx_movimiento_documento ON movimiento (documento);
 `;
 
+/**
+ * Tercera migracion: el costo unitario de cada entrada y el promedio por
+ * producto. El promedio se lleva en su propia tabla y no se recalcula sumando los
+ * movimientos: asi una salida de hace un ano no cambia el promedio de hoy.
+ */
+const MIGRACION_3 = `
+ALTER TABLE movimiento ADD COLUMN vr_unit REAL;
+
+CREATE TABLE valor_producto (
+  producto_id INTEGER PRIMARY KEY REFERENCES producto(id) ON DELETE RESTRICT,
+  cant        REAL NOT NULL DEFAULT 0 CHECK (cant >= 0),
+  pmp         REAL NOT NULL DEFAULT 0 CHECK (pmp >= 0),
+  al_dia      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`;
+
 /** Primera migracion: las cinco tablas del inventario. */
 const MIGRACION_1 = `
 CREATE TABLE almacen (
@@ -99,10 +115,18 @@ CREATE INDEX idx_stock_ubicacion     ON stock (ubicacion_id);
 export const MIGRACIONES = [
   { version: 1, nombre: "tablas_base", sql: MIGRACION_1 },
   { version: 2, nombre: "traza", sql: MIGRACION_2 },
+  { version: 3, nombre: "valorizacion", sql: MIGRACION_3 },
 ];
 
 /** Version del esquema que espera esta copia del codigo. */
 export const VERSION_ESQUEMA = MIGRACIONES[MIGRACIONES.length - 1].version;
 
 /** Tablas que debe tener una base al dia, en orden alfabetico. */
-export const TABLAS = ["almacen", "movimiento", "producto", "stock", "ubicacion"];
+export const TABLAS = [
+  "almacen",
+  "movimiento",
+  "producto",
+  "stock",
+  "ubicacion",
+  "valor_producto",
+];
