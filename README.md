@@ -14,8 +14,7 @@ Este repositorio es parte del portafolio publico de
 produccion. El codigo esta aqui para que se pueda leer, ejecutar y auditar.
 
 - Codigo completo, no un ejemplo recortado.
-- Pruebas que corren en cada push (`npm test`, `phpunit` o `pytest`, segun el
-  stack) y en cada pull request.
+- Pruebas que corren en cada push y en cada pull request.
 - Sin dependencias ocultas: lo que dice el README es lo que hace falta.
 
 ## Instalacion
@@ -153,6 +152,52 @@ negativo o vacio se rechaza con `ErrorDeValidacion` y no deja movimiento ni
 promedio. El total del inventario incluye ademas los productos sin existencias,
 en cero.
 
+## Reorden y rotacion
+
+Cada producto puede tener un punto de pedido. Cuando la existencia baja a ese
+punto o por debajo, `alertasDeReorden` lo devuelve con el faltante y la cantidad
+sugerida. El punto puede ser general o propio de un almacen, y el del almacen
+manda cuando existe.
+
+```js
+import {
+  definirPuntoPedido,
+  puntoDePedido,
+  alertasDeReorden,
+  quitarPuntoPedido,
+  reporteRotacion,
+} from "./src/reorden.js";
+
+definirPuntoPedido(bd, { productoId: 1, punto: 20, cantidadReorden: 50 });
+definirPuntoPedido(bd, { productoId: 1, almacenId: 2, punto: 5 });
+quitarPuntoPedido(bd, 1, 2); // true si habia uno propio del almacen
+
+puntoDePedido(bd, 1);        // 20, el general
+alertasDeReorden(bd);        // las que estan en el punto, de mayor faltante arriba
+alertasDeReorden(bd, { almacenId: 2 });
+```
+
+Cada alerta trae `existencia`, `punto`, `faltante` y `sugerido` (la cantidad de
+reorden si esta definida; si no, el faltante).
+
+El reporte de rotacion dice cuanto se movio cada producto en un periodo. La
+rotacion es las unidades despachadas sobre el saldo promedio del periodo,
+calculado dia por dia; los dias de cobertura dicen para cuanto alcanza lo que
+hay hoy al ritmo de despacho del periodo. Ni las transferencias ni las entradas
+cuentan como salida.
+
+```js
+const reporte = reporteRotacion(bd, {
+  desde: "2026-03-01",
+  hasta: "2026-03-31",
+  // almacenId: 2, en caso de querer solo un almacen
+});
+
+reporte.dias;          // 31
+reporte.partes;        // un renglon por producto con movimiento o existencia
+reporte.total;         // { salidas, existenciaPromedio, rotacion }
+```
+
 ## Base de datos
 
 SQLite con el modulo `node:sqlite` que trae Node 24, sin dependencias externas.
@@ -164,7 +209,9 @@ import { abrirBase } from "./src/base.js";
 const { bd, version, cerrar } = abrirBase(); // o abrirBase(":memory:")
 ```
 
-Tablas: `almacen`, `ubicacion`, `producto`, `movimientos` y `stock`. La tabla `movimientos` lleva ademas `lote` y `documento`, con su indice cada uno. El stock se
+Tablas: `almacen`, `ubicacion`, `producto`, `movimiento`, `stock`,
+`valor_producto` y `punto_pedido`. La tabla `movimiento` lleva ademas `lote` y
+`documento`, con su indice cada uno. El stock se
 lleva por producto y ubicacion, y la base no acepta existencias negativas. Las
 migraciones viven en `src/esquema.js`, se aplican en orden dentro de una
 transaccion y quedan registradas en `esquema_version`, asi que abrir una base ya
@@ -186,9 +233,16 @@ npm test          # node --test (reporter TAP)
 ## Estructura
 
 ```
-src/        codigo de la aplicacion
-test/       pruebas automaticas
-docs/       documentacion de uso
+src/
+  index.js       punto de entrada
+  base.js        conexion SQLite y migraciones
+  esquema.js     tablas y version del esquema
+  errores.js     errores de negocio, validacion y recurso ausente
+  numero.js      redondeo y conversion de cantidades y dinero
+  movimientos.js entrada, salida, transferencia, ajuste y traza
+  valor.js       valoracion por costo promedio ponderado
+  reorden.js     punto de pedido, alertas y rotacion
+test/            pruebas automaticas, una por modulo
 ```
 
 ## Licencia

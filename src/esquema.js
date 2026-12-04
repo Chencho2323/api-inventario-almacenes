@@ -109,6 +109,28 @@ CREATE INDEX idx_stock_ubicacion     ON stock (ubicacion_id);
 `;
 
 /**
+ * Cuarta migracion: el punto de pedido por producto y almacen.
+ *
+ * Un producto sin almacen en la fila lleva el punto general, el que aplica a
+ * cualquier bodega que no tenga uno propio. La columna `almacen_clave` existe
+ * solo para que el indice unico trate el nulo como un valor mas: sin ella,
+ * SQLite dejaria meter dos puntos generales para el mismo producto.
+ */
+const MIGRACION_4 = `
+CREATE TABLE punto_pedido (
+  producto_id      INTEGER NOT NULL REFERENCES producto(id) ON DELETE RESTRICT,
+  almacen_id       INTEGER REFERENCES almacen(id) ON DELETE RESTRICT,
+  almacen_clave    INTEGER GENERATED ALWAYS AS (COALESCE(almacen_id, 0)) VIRTUAL,
+  punto            REAL    NOT NULL DEFAULT 0 CHECK (punto >= 0),
+  cantidad_reorden REAL    CHECK (cantidad_reorden IS NULL OR cantidad_reorden >= 0),
+  al_dia           TEXT    NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (producto_id, almacen_clave)
+);
+
+CREATE INDEX idx_punto_pedido_producto ON punto_pedido (producto_id);
+`;
+
+/**
  * Lista de migraciones, en orden y con version consecutiva.
  * @type {{version: number, nombre: string, sql: string}[]}
  */
@@ -116,6 +138,7 @@ export const MIGRACIONES = [
   { version: 1, nombre: "tablas_base", sql: MIGRACION_1 },
   { version: 2, nombre: "traza", sql: MIGRACION_2 },
   { version: 3, nombre: "valorizacion", sql: MIGRACION_3 },
+  { version: 4, nombre: "punto_pedido", sql: MIGRACION_4 },
 ];
 
 /** Version del esquema que espera esta copia del codigo. */
@@ -126,6 +149,7 @@ export const TABLAS = [
   "almacen",
   "movimiento",
   "producto",
+  "punto_pedido",
   "stock",
   "ubicacion",
   "valor_producto",
