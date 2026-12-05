@@ -32,14 +32,67 @@ La aplicacion se ejecuta con Node.js 24 y no tiene dependencias externas.
 
 ```bash
 node src/index.js --version   # imprime la version y termina
-node src/index.js             # arranque normal
+node src/index.js             # arranca el servidor HTTP en 127.0.0.1:3000
 ```
 
-Por ahora el paquete expone los modulos de dominio que sostienen el inventario:
-validacion y redondeo de cantidades y dinero, con los errores de negocio en un
-solo lugar, el esquema de la base, los movimientos de existencias y el valor del
-inventario por costo promedio ponderado. Las rutas HTTP llegan cuando exista
-detras una regla de negocio probada.
+El puerto y la direccion salen de las variables `PUERTO` y `HOST`, y la ruta
+de la base de `BASE_DATOS`. La base y el esquema se preparan solos al arrancar.
+
+## API HTTP
+
+El servidor escucha JSON y responde JSON. Los errores siempre traen `error`,
+`codigo` y, cuando aplica, `campo`. Los codigos son 400 para datos invalidos,
+404 para un recurso o una ruta que no existen, 405 para un metodo que la ruta no
+admite y 422 para una regla de negocio, como una salida sin saldo.
+
+```bash
+curl http://127.0.0.1:3000/salud
+curl http://127.0.0.1:3000/productos
+curl http://127.0.0.1:3000/productos/1/existencias
+curl "http://127.0.0.1:3000/movimientos?lote=L-1"
+
+curl -X POST http://127.0.0.1:3000/movimientos/entrada \
+  -H 'content-type: application/json' \
+  -d '{"productoId":1,"ubicacionId":1,"cantidad":10,"precioUnit":5,"lote":"L-1","documento":"FAC-9"}'
+
+curl -X POST http://127.0.0.1:3000/movimientos/transferencia \
+  -H 'content-type: application/json' \
+  -d '{"productoId":1,"ubicacionOrigenId":1,"ubicacionDestinoId":2,"cantidad":4}'
+
+curl -X PUT http://127.0.0.1:3000/productos/1/punto-pedido \
+  -H 'content-type: application/json' \
+  -d '{"punto":20,"cantidadReorden":50}'
+```
+
+Rutas:
+
+| Metodo | Ruta | Que hace |
+|---|---|---|
+| GET | `/salud` | version y estado del esquema |
+| GET | `/almacenes` | lista los almacenes |
+| GET | `/almacenes/:id` | detalle de un almacen |
+| GET | `/almacenes/:id/valor` | valor de lo que hay en el almacen |
+| GET | `/almacenes/:id/ubicaciones` | estantes del almacen |
+| GET | `/ubicaciones?almacenId=` | estantes, filtrados por almacen |
+| GET | `/productos` | lista los productos |
+| GET | `/productos/:id` | detalle con existencias y valor |
+| GET | `/productos/:id/existencias` | saldo por ubicacion |
+| GET | `/productos/:id/valor` | cantidad, promedio y valor |
+| GET | `/productos/:id/punto-pedido?almacenId=` | punto de pedido vigente |
+| PUT | `/productos/:id/punto-pedido` | define o actualiza el punto |
+| DELETE | `/productos/:id/punto-pedido?almacenId=` | borra el punto |
+| GET | `/inventario/valor` | valor de todo el inventario |
+| GET | `/movimientos?lote=&documento=` | traza, o los ultimos movimientos |
+| POST | `/movimientos/entrada` | entrada, con o sin `precioUnit` |
+| POST | `/movimientos/salida` | salida |
+| POST | `/movimientos/transferencia` | transferencia entre estantes |
+| POST | `/movimientos/ajuste` | ajuste por conteo fisico |
+| GET | `/alertas?almacenId=` | productos en su punto de pedido |
+| GET | `/rotacion?desde=&hasta=` | reporte de rotacion del periodo |
+
+Las reglas de negocio detras de cada ruta son las mismas que ya cubren los
+modulos de dominio: la ruta solo valida la forma de la peticion y traduce el
+resultado a JSON.
 
 ## Movimientos
 
@@ -234,7 +287,8 @@ npm test          # node --test (reporter TAP)
 
 ```
 src/
-  index.js       punto de entrada
+  index.js       punto de entrada y arranque del servidor
+  servidor.js    rutas HTTP, lectura del cuerpo y respuestas JSON
   base.js        conexion SQLite y migraciones
   esquema.js     tablas y version del esquema
   errores.js     errores de negocio, validacion y recurso ausente
